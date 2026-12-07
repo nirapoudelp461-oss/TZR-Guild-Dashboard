@@ -69,16 +69,31 @@ async def admin_only_api(request, handler):
     if request.path.startswith("/api/") and request.path not in ("/api/admin/login", "/api/ping"):
         session = main._current_user(request)
         if not session or not session.get("is_admin"):
+            print(f"[dashboard-auth] rejected {request.method} {request.path}", flush=True)
             return web.json_response(
-                {"ok": False, "error": "Admin login required"},
+                {"ok": False, "error": "Admin login required. Please log in again."},
                 status=401
             )
-    return await handler(request)
+    try:
+        response = await handler(request)
+        if request.path.startswith("/api/"):
+            print(f"[dashboard-api] {request.method} {request.path} -> {response.status}", flush=True)
+        return response
+    except Exception as exc:
+        import traceback
+        print(f"[dashboard-api] ERROR {request.method} {request.path}: {exc}", flush=True)
+        traceback.print_exc()
+        if request.path.startswith("/api/"):
+            return web.json_response(
+                {"ok": False, "error": "Dashboard API failed. Check Render Logs for the traceback."},
+                status=500
+            )
+        raise
 
 async def run():
     app = main.create_web_app()
     app.middlewares.append(admin_only_api)
-    runner = web.AppRunner(app, access_log=None)
+    runner = web.AppRunner(app)
     await runner.setup()
     port = int(os.environ.get("PORT", "10000"))
     site = web.TCPSite(runner, "0.0.0.0", port)
