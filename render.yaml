@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: tzr-guild-control
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py --render
+    healthCheckPath: /api/ping
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DATA_DIR
+        value: /var/data
+      - key: AUTOLOAD_BOTS
+        value: "false"
+    disk:
+      name: tzr-data
+      mountPath: /var/data
+      sizeGB: 1
